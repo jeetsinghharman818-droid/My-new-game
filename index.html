@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#78c8e9"><title>My New Game</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,520px);padding:16px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:25px;margin:4px 0;text-align:center}.stats{display:flex;justify-content:space-between;background:#202d42;padding:12px;border-radius:12px;text-align:center}
+.stats b{display:block;font-size:23px}.stats small{color:#b9c8dc}
+canvas{width:100%;height:auto;border-radius:15px;background:#8bd3ec;display:block;touch-action:manipulation}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:12px;padding:15px;font-size:17px;font-weight:bold;background:#2563eb;color:white}
+#restart{background:#34445d}#hint{text-align:center;color:#c5d2e4;font-size:13px;margin:0}
+</style></head>
+<body><main>
+<h1>🏃 MY NEW GAME</h1>
+<div class="stats"><div><small>SCORE</small><b id="score">0</b></div><div><small>COINS</small><b id="coins">0</b></div><div><small>BEST</small><b id="best">0</b></div></div>
+<canvas id="game" width="360" height="480" aria-label="Running game"></canvas>
+<div class="controls"><button id="jump">⬆ JUMP</button><button id="restart">↻ RESTART</button></div>
+<p id="hint">Tap JUMP to avoid the cactus and collect coins. You can also tap the game screen.</p>
+<script>
+(()=>{
+const c=document.getElementById('game'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+const W=360,H=480,G=365;
+let active=false,over=false,score=0,coins=0,best=0,frame=0,speed=3,obstacles=[],gems=[],height=0,vel=0;
+try{best=+(localStorage.getItem('mng-best')||0)}catch(e){}
+$('best').textContent=best;
+function reset(){score=0;coins=0;frame=0;speed=3;obstacles=[];gems=[];height=0;vel=0;over=false;active=true;$('score').textContent=0;$('coins').textContent=0;$('hint').textContent='Run, jump and collect coins!'}
+function jump(){if(!active){reset();return}if(height===0)vel=-12.5}
+function end(){active=false;over=true;$('hint').textContent='Game over! Tap RESTART to try again.';if(Math.floor(score)>best){best=Math.floor(score);$('best').textContent=best;try{localStorage.setItem('mng-best',best)}catch(e){}}}
+$('jump').addEventListener('click',jump);$('restart').addEventListener('click',reset);
+c.addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});
+function draw(){
+x.clearRect(0,0,W,H);
+let sky=x.createLinearGradient(0,0,0,G);sky.addColorStop(0,'#70c7eb');sky.addColorStop(1,'#e0f5d6');x.fillStyle=sky;x.fillRect(0,0,W,G);
+x.fillStyle='#fff3bd';x.beginPath();x.arc(292,72,27,0,7);x.fill();
+x.fillStyle='#fff';[[55,95],[158,62],[235,120]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,14,0,7);x.arc(a+17,b-5,18,0,7);x.arc(a+33,b,13,0,7);x.fill()});
+x.fillStyle='#69aa60';x.fillRect(0,G,W,H-G);x.fillStyle='#397947';x.fillRect(0,G,W,8);
+x.fillStyle='#f8e8a9';for(let a=0;a<W;a+=55)x.fillRect((a-frame*speed%55),G+48,25,5);
+let py=G-48-height;
+x.fillStyle='#173c71';x.fillRect(35,py+18,25,29);x.fillStyle='#ffd1a6';x.beginPath();x.arc(48,py+9,13,0,7);x.fill();
+x.fillStyle='#202a40';x.fillRect(38,py-5,21,7);x.fillStyle='#fff';x.fillRect(52,py+7,4,4);
+x.strokeStyle='#173c71';x.lineWidth=7;x.lineCap='round';x.beginPath();x.moveTo(39,py+45);x.lineTo(30+(frame%12<6?8:0),py+58);x.moveTo(55,py+45);x.lineTo(63-(frame%12<6?8:0),py+58);x.stroke();
+obstacles.forEach(o=>{x.fillStyle='#276e3b';x.beginPath();x.moveTo(o.x,o.y+35);x.lineTo(o.x+15,o.y);x.lineTo(o.x+30,o.y+35);x.fill();x.fillRect(o.x+8,o.y+24,5,12);x.fillRect(o.x+19,o.y+20,5,12)});
+gems.forEach(g=>{x.fillStyle='#ffce35';x.beginPath();x.arc(g.x,g.y,10,0,7);x.fill();x.strokeStyle='#b98212';x.lineWidth=2;x.stroke();x.fillStyle='#81550b';x.font='bold 12px Arial';x.fillText('$',g.x-3,g.y+4)});
+if(!active){x.fillStyle='#173b4b';x.textAlign='center';x.font='bold 18px Arial';x.fillText(over?'GAME OVER':'TAP JUMP TO START',180,440);x.textAlign='left'}
+}
+function tick(){
+if(active){
+frame++;score+=.12;speed=Math.min(7,3+score/180);
+if(frame%88===0)obstacles.push({x:W+5,y:G-35});
+if(frame%68===0)gems.push({x:W+5,y:G-100-Math.random()*45});
+if(height>0||vel<0){height+=vel;vel+=.65;if(height<=0){height=0;vel=0}}
+obstacles.forEach(o=>o.x-=speed);gems.forEach(g=>g.x-=speed);
+for(const o of obstacles){if(o.x<61&&o.x+27>34&&height<37){end();break}}
+for(const g of gems){if(!g.got&&Math.hypot(g.x-48,g.y-(G-28-height))<24){g.got=true;coins++;score+=5;$('coins').textContent=coins}}
+obstacles=obstacles.filter(o=>o.x>-40);gems=gems.filter(g=>g.x>-20&&!g.got);$('score').textContent=Math.floor(score)
+}
+draw();requestAnimationFrame(tick)}
+draw();tick();
+})();
+</script></main></body></html>
